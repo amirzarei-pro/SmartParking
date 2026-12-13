@@ -30,14 +30,7 @@
                     </select>
                 </div>
                 <div class="map__meta">
-                    @if (selectedSlot is not null)
-                    {
-                        <span>@selectedSlot.DeviceCode • Sensors: @filteredSlots.Count(s => s.DeviceCode == selectedSlot.DeviceCode)</span>
-                    }
-                    else
-                    {
-                        <span>Showing: @filteredSlots.Count / @slots.Count slots</span>
-                    }
+                    <span>Showing @filteredSlots.Count of @slots.Count slots</span>
                 </div>
             </div>
 
@@ -69,6 +62,7 @@
                                 </button>
                             }
                             <div class="slot-tile__id">@slot.Label</div>
+                            <div class="slot-tile__sub">@slot.Status</div>
                             <div class="slot-tile__sub">@(slot.DeviceCode ?? "—")/@(slot.SensorCode ?? "—")</div>
                             <div class="slot-tile__sub">@slot.LastDistanceCm cm • @slot.LastUpdateAt.ToString("MMM dd, HH:mm")</div>
                         </div>

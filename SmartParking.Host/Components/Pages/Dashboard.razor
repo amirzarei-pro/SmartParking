@@ -23,7 +23,7 @@ else
         <div class="panel__head">
             <h2 class="panel__title">Slot Occupancy Time (@_selectedDate.ToString("MMM dd, yyyy"))</h2>
             <div class="panel__actions" style="display: flex; align-items: center; gap: 1rem;">
-                <input type="date" class="date-input" value="@_selectedDate.ToString("yyyy-MM-dd")" 
+                <input type="date" aria-label="Occupancy date" class="date-input" value="@_selectedDate.ToString("yyyy-MM-dd")"
                        max="@DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd")"
                        @onchange="OnDateChangedAsync" />
                 @if (_selectedDate == DateOnly.FromDateTime(DateTime.Today))
@@ -45,7 +45,7 @@ else
                 <div class="mini__v" id="peakHour">@_peakHour</div>
             </div>
             <div class="mini">
-                <div class="mini__k">Avg occupancy</div>
+                <div class="mini__k">Current occupancy</div>
                 <div class="mini__v" id="avgOcc">@_avgOccupancy</div>
             </div>
         </div>
@@ -303,10 +303,11 @@ else
                 hourlyMinutes = s.HourlyOccupancyMinutes.Select(m => Math.Round(Math.Clamp(m, 0, 60), 1)).ToArray()
             }).ToArray();
             
-            var result = await JS.InvokeAsync<ChartResult>("smartParkingCharts.initCharts", chartData, slotHourlyData);
+            var result = await JS.InvokeAsync<ChartResult>("smartParkingCharts.initCharts", chartData, slotHourlyData, "/" + Assets["lib/chart.js/chart.umd.js"]);
             if (result != null)
             {
                 _peakHour = result.PeakHour ?? "N/A";
+                StateHasChanged();
             }
         }
         catch (Exception ex)

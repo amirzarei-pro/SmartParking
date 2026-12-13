@@ -51,8 +51,8 @@
 
                     <div class="card__body">
                         <div class="kv2"><span>Code</span><span>@device.Code</span></div>
-                        <div class="kv2"><span>API Key</span><span class="api-key">@device.ApiKey</span></div>
-                        <div class="kv2"><span>Last seen</span><span>@device.LastSeenAt.ToString("MMM dd, HH:mm")</span></div>
+                        <div class="kv2"><span>API Key</span><span class="api-key" aria-label="Hidden API key">••••••••</span></div>
+                        <div class="kv2"><span>Last seen</span><span>@(device.LastSeenAt == DateTimeOffset.MinValue ? "Never" : device.LastSeenAt.ToString("MMM dd, HH:mm"))</span></div>
                         @if (device.Sensors.Count > 0)
                         {
                             @foreach (var sensor in device.Sensors)

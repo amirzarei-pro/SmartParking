@@ -29,7 +29,8 @@ window.smartParkingCharts = (function () {
         { bg: 'rgba(231, 76, 60, 0.15)', border: 'rgba(231, 76, 60, 1)' }
     ];
 
-    function initCharts(data, slotHourlyData) {
+    async function initCharts(data, slotHourlyData, libraryUrl) {
+        await import(libraryUrl);
         const { free, occupied, offline, total } = data;
 
         // X-axis labels: hours of the day (00:00 - 23:00)
