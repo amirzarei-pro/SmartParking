@@ -8,5 +8,6 @@ public sealed record SlotDto(
     DateTimeOffset LastUpdateAt,
     string? DeviceCode,
     string? SensorCode,
-    double OccupiedThresholdCm
+    double OccupiedThresholdCm,
+    DateTimeOffset? LastReadingAt
 );

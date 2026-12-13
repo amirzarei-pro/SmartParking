@@ -25,7 +25,8 @@ public sealed class IotService : IIotService
         if (!string.Equals(device.ApiKey, deviceKey, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("Invalid device key.");
 
-        device.LastSeenAt = DateTimeOffset.Now;
+        var receivedAt = DateTimeOffset.UtcNow;
+        device.LastSeenAt = receivedAt;
 
         // 2) Sensor
         var sensor = await _db.Sensors
@@ -34,7 +35,8 @@ public sealed class IotService : IIotService
         if (sensor is null)
             throw new InvalidOperationException("Sensor not found.");
 
-        sensor.LastSeenAt = DateTimeOffset.Now;
+        sensor.LastSeenAt = receivedAt;
+        sensor.LastReadingAt = receivedAt;
 
         // 3) Slot (mapped by SensorId)
         var slot = await _db.Slots
@@ -51,7 +53,8 @@ public sealed class IotService : IIotService
 
         slot.Status = newStatus;
         slot.LastDistanceCm = dto.DistanceCm;
-        slot.LastUpdateAt = DateTimeOffset.Now;
+        slot.LastUpdateAt = receivedAt;
+        slot.LastReadingAt = receivedAt;
 
 _db.TelemetryLogs.Add(new SmartParking.Domain.Entities.TelemetryLog
 {
@@ -60,7 +63,7 @@ _db.TelemetryLogs.Add(new SmartParking.Domain.Entities.TelemetryLog
     SlotLabel = slot.Label,
     DistanceCm = dto.DistanceCm,
     StatusAfter = slot.Status,
-    ReceivedAtUtc = DateTimeOffset.Now,
+    ReceivedAtUtc = receivedAt,
     DeviceTs = dto.Ts
 });
 
@@ -72,7 +75,8 @@ _db.TelemetryLogs.Add(new SmartParking.Domain.Entities.TelemetryLog
             slot.Label,
             slot.Status.ToString(),
             slot.LastDistanceCm,
-            slot.LastUpdateAt
+            slot.LastUpdateAt,
+            slot.LastReadingAt
         );
     }
 
@@ -174,6 +178,7 @@ _db.TelemetryLogs.Add(new SmartParking.Domain.Entities.TelemetryLog
                         existingSlot.Status = slotStatus;
                         existingSlot.OccupiedThresholdCm = sensorDto.Slot.OccupiedThresholdCm;
                         existingSlot.LastUpdateAt = DateTimeOffset.Now;
+                        existingSlot.LastReadingAt = null;
                         newSensor.Slot = existingSlot;
                     }
                 }
@@ -213,6 +218,8 @@ _db.TelemetryLogs.Add(new SmartParking.Domain.Entities.TelemetryLog
                         existingSlot.Status = slotStatus;
                         existingSlot.OccupiedThresholdCm = sensorDto.Slot.OccupiedThresholdCm;
                         existingSlot.LastUpdateAt = DateTimeOffset.Now;
+                        if (existingSlot.SensorId != existingSensor.Id)
+                            existingSlot.LastReadingAt = null;
                         existingSensor.Slot = existingSlot;
                     }
                 }

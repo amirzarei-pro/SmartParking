@@ -183,7 +183,7 @@ else
                     <div class="cell">Zone</div>
                     <div class="cell cell--w160">Status</div>
                     <div class="cell cell--w160">Distance</div>
-                    <div class="cell cell--w200">Last Update</div>
+                    <div class="cell cell--w200">Last reading</div>
                     <div class="cell cell--w160">Device</div>
                     <div class="cell cell--w140">Threshold</div>
                 </div>
@@ -205,8 +205,15 @@ else
                             <div class="cell" data-label="Status">
                                 <span class="badge @GetBadgeClass(slot.Status)">@slot.Status.ToUpper()</span>
                             </div>
-                            <div class="cell cell--muted" data-label="Distance">@slot.LastDistanceCm.ToString("F1") cm</div>
-                            <div class="cell cell--muted" data-label="Last Update">@slot.LastUpdateAt.ToString("MMM dd, HH:mm")</div>
+                            @if (slot.LastReadingAt is { } readingAt)
+                            {
+                                <div class="cell cell--muted" data-label="Distance">@slot.LastDistanceCm.ToString("F1") cm</div>
+                                <div class="cell cell--muted" data-label="Last reading">@readingAt.ToString("MMM dd, HH:mm")</div>
+                            }
+                            else
+                            {
+                                <div class="cell cell--muted reading-empty" data-label="Reading"><NoSensorReading /></div>
+                            }
                             <div class="cell cell--muted" data-label="Device">@(slot.DeviceCode ?? "N/A")/@(slot.SensorCode ?? "N/A")</div>
                             <div class="cell cell--muted" data-label="Threshold">@slot.OccupiedThresholdCm cm</div>
                         </div>

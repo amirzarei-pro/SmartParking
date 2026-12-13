@@ -2,6 +2,7 @@ namespace SmartParking.Domain.Entities;
 
 public class Sensor
 {
+    public DateTimeOffset? LastReadingAt { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public Guid DeviceId { get; set; }

@@ -5,5 +5,6 @@ public sealed record TelemetryIngestResultDto(
     string? SlotLabel,
     string? Status,
     double? DistanceCm,
-    DateTimeOffset? UpdatedAt
+    DateTimeOffset? UpdatedAt,
+    DateTimeOffset? LastReadingAt = null
 );

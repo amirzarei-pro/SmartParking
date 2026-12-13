@@ -3,7 +3,7 @@
 @using SmartParking.Application.Services
 @using SmartParking.Application.Contracts
 @using Microsoft.AspNetCore.SignalR.Client
-@inject ISlotService SlotService
+@inject IServiceScopeFactory ScopeFactory
 @inject NavigationManager NavigationManager
 @implements IAsyncDisposable
 
@@ -13,12 +13,12 @@
     <div class="panel glass">
         <div class="panel__head">
             <h2 class="panel__title">Live Parking Map</h2>
-            <div class="pill pill--@hubStatusClass"><span class="dot dot--@hubStatusDot"></span> @hubStatus</div>
+            <div id="serverConnection" class="pill pill--@hubStatusClass" role="status"><span class="dot dot--@hubStatusDot"></span>Server connection: @hubStatus</div>
         </div>
 
         <div class="map">
             <div class="map__header">
-                <div class="pill pill--info"><span class="dot dot--pulse"></span> Real-time</div>
+                <div id="onlineSensors" class="pill pill--info" role="status">Online sensors: @(hubConnection?.State == HubConnectionState.Connected ? onlineSensors?.ToString() ?? "—" : "—")</div>
                 <div class="filter-zone">
                     <label for="zoneFilter">Zone:</label>
                     <select id="zoneFilter" @bind="selectedZone" @bind:after="OnZoneFilterChanged">
@@ -64,7 +64,16 @@
                             <div class="slot-tile__id">@slot.Label</div>
                             <div class="slot-tile__sub">@slot.Status</div>
                             <div class="slot-tile__sub">@(slot.DeviceCode ?? "—")/@(slot.SensorCode ?? "—")</div>
-                            <div class="slot-tile__sub">@slot.LastDistanceCm cm • @slot.LastUpdateAt.ToString("MMM dd, HH:mm")</div>
+                            <div class="slot-tile__sub">
+                                @if (slot.LastReadingAt is { } readingAt)
+                                {
+                                    <span>@slot.LastDistanceCm cm • @readingAt.ToString("MMM dd, HH:mm")</span>
+                                }
+                                else
+                                {
+                                    <NoSensorReading />
+                                }
+                            </div>
                         </div>
                     }
                 }
@@ -122,17 +131,24 @@
                         <div class="details__k">Status</div>
                         <div class="details__v"><span class="badge badge--@selectedSlot.Status.ToLower()">@selectedSlot.Status.ToUpper()</span></div>
                     </div>
-                    <div class="details__row">
-                        <div class="details__k">Distance</div>
-                        <div class="details__v">@selectedSlot.LastDistanceCm cm</div>
-                    </div>
+                    @if (selectedSlot.LastReadingAt is { } readingAt)
+                    {
+                        <div class="details__row">
+                            <div class="details__k">Distance</div>
+                            <div class="details__v">@selectedSlot.LastDistanceCm cm</div>
+                        </div>
+                        <div class="details__row">
+                            <div class="details__k">Last reading</div>
+                            <div class="details__v">@readingAt.ToString("MMM dd, HH:mm")</div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="details__row"><NoSensorReading /></div>
+                    }
                     <div class="details__row">
                         <div class="details__k">Threshold</div>
                         <div class="details__v">@selectedSlot.OccupiedThresholdCm cm</div>
-                    </div>
-                    <div class="details__row">
-                        <div class="details__k">Last Update</div>
-                        <div class="details__v">@selectedSlot.LastUpdateAt.ToString("MMM dd, HH:mm")</div>
                     </div>
                 </div>
             }
@@ -257,7 +273,8 @@
     
     // SignalR state
     private HubConnection? hubConnection;
-    private string hubStatus = "Disconnected";
+    private int? onlineSensors;
+    private string hubStatus = "Connecting…";
     private string hubStatusClass = "offline";
     private string hubStatusDot = "offline";
     private string lastUpdate = "";
@@ -273,10 +290,16 @@
         ? slots 
         : slots.Where(s => s.Zone == selectedZone).ToList();
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => RendererInfo.IsInteractive ? Task.CompletedTask : RefreshSlots();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await RefreshSlots();
-        await InitializeSignalR();
+        if (firstRender)
+        {
+            await InitializeSignalR();
+            await RefreshSlots();
+            StateHasChanged();
+        }
     }
 
     private void OnZoneFilterChanged()
@@ -295,21 +318,29 @@
             .WithAutomaticReconnect()
             .Build();
 
+        hubConnection.On<int>("onlineSensorCount", count => InvokeAsync(() =>
+        {
+            onlineSensors = count;
+            StateHasChanged();
+        }));
+
         hubConnection.Reconnecting += _ =>
         {
+            onlineSensors = null;
             hubStatus = "Reconnecting...";
             hubStatusClass = "warn";
             hubStatusDot = "offline";
             return InvokeAsync(StateHasChanged);
         };
 
-        hubConnection.Reconnected += _ =>
+        hubConnection.Reconnected += _ => InvokeAsync(async () =>
         {
             hubStatus = "Connected";
             hubStatusClass = "ok";
             hubStatusDot = "online";
-            return InvokeAsync(StateHasChanged);
-        };
+            await RefreshSlots();
+            StateHasChanged();
+        });
 
         hubConnection.Closed += _ =>
         {
@@ -319,21 +350,22 @@
             return InvokeAsync(StateHasChanged);
         };
 
-        hubConnection.On<TelemetryIngestResultDto>("slotUpdated", msg =>
+        hubConnection.On<TelemetryIngestResultDto>("slotUpdated", msg => InvokeAsync(() =>
         {
-            if (msg.SlotLabel is null) return Task.CompletedTask;
+            if (msg.SlotLabel is null) return;
 
             lastUpdate = $"{msg.SlotLabel} → {msg.Status} @ {DateTime.Now:HH:mm:ss}";
 
             var slot = slots.FirstOrDefault(x => x.Label == msg.SlotLabel);
-            if (slot is null) return Task.CompletedTask;
+            if (slot is null) return;
 
             var idx = slots.IndexOf(slot);
             slots[idx] = slot with
             {
                 Status = msg.Status ?? slot.Status,
                 LastDistanceCm = msg.DistanceCm ?? slot.LastDistanceCm,
-                LastUpdateAt = msg.UpdatedAt ?? slot.LastUpdateAt
+                LastUpdateAt = msg.UpdatedAt ?? slot.LastUpdateAt,
+                LastReadingAt = msg.LastReadingAt ?? slot.LastReadingAt
             };
 
             // Update selected slot if it's the one that changed
@@ -342,8 +374,8 @@
                 selectedSlot = slots[idx];
             }
 
-            return InvokeAsync(StateHasChanged);
-        });
+            StateHasChanged();
+        }));
 
         try
         {
@@ -365,12 +397,11 @@
     {
         try
         {
-            slots = await SlotService.GetAllAsync(CancellationToken.None);
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            slots = await scope.ServiceProvider.GetRequiredService<ISlotService>().GetAllAsync(CancellationToken.None);
             availableZones = slots.Select(s => s.Zone).Distinct().OrderBy(z => z).ToList();
-            if (filteredSlots.Count > 0 && selectedSlot is null)
-            {
-                selectedSlot = filteredSlots[0];
-            }
+            var visible = filteredSlots;
+            selectedSlot = visible.FirstOrDefault(s => s.Label == selectedSlot?.Label) ?? visible.FirstOrDefault();
         }
         catch (Exception ex)
         {
@@ -401,7 +432,8 @@
 
         try
         {
-            var success = await SlotService.DeleteAsync(slotToDelete, CancellationToken.None);
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var success = await scope.ServiceProvider.GetRequiredService<ISlotService>().DeleteAsync(slotToDelete, CancellationToken.None);
             if (success)
             {
                 slots.RemoveAll(s => s.Label == slotToDelete);

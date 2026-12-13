@@ -24,7 +24,8 @@ public sealed class SlotService : ISlotService
                         s.LastUpdateAt,
                         s.Sensor != null ? s.Sensor.Device.Code : null,
                         s.Sensor != null ? s.Sensor.SensorCode : null,
-                        s.OccupiedThresholdCm
+                        s.OccupiedThresholdCm,
+                        s.LastReadingAt
                     )
                 )
 

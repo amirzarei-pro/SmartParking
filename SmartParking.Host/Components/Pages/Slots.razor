@@ -23,7 +23,7 @@ else
                 <th>Zone</th>
                 <th>Status</th>
                 <th>Distance (cm)</th>
-                <th>Updated</th>
+                <th>Last reading</th>
                 <th>Device/Sensor</th>
                 <th>Threshold (cm)</th>
                 <th>Actions</th>
@@ -37,8 +37,15 @@ else
                     <td>@s.Label</td>
                     <td>@s.Zone</td>
                     <td>@s.Status</td>
-                    <td>@s.LastDistanceCm</td>
-                    <td>@(s.LastUpdateAt == DateTimeOffset.MinValue ? "-" : s.LastUpdateAt.ToString("u"))</td>
+                    @if (s.LastReadingAt is { } readingAt)
+                    {
+                        <td>@s.LastDistanceCm</td>
+                        <td>@readingAt.ToString("u")</td>
+                    }
+                    else
+                    {
+                        <td colspan="2"><NoSensorReading /></td>
+                    }
                     <td>@($"{s.DeviceCode}/{s.SensorCode}")</td>
                     <td style="max-width:140px;">
                         <input class="form-control" type="number" step="0.1" @bind="_thresholdEdits[s.Label]" />
@@ -109,7 +116,8 @@ private Dictionary<string, double> _thresholdEdits = new();
             {
                 Status = msg.Status ?? slot.Status,
                 LastDistanceCm = msg.DistanceCm ?? slot.LastDistanceCm,
-                LastUpdateAt = msg.UpdatedAt ?? slot.LastUpdateAt
+                LastUpdateAt = msg.UpdatedAt ?? slot.LastUpdateAt,
+                LastReadingAt = msg.LastReadingAt ?? slot.LastReadingAt
             };
 
 

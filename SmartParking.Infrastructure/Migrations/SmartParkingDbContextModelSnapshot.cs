@@ -58,6 +58,9 @@ namespace SmartParking.Infrastructure.Migrations
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("LastReadingAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<DateTimeOffset>("LastSeenAt")
                         .HasColumnType("datetimeoffset");
 
@@ -67,6 +70,8 @@ namespace SmartParking.Infrastructure.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("LastReadingAt");
 
                     b.HasIndex("DeviceId", "SensorCode")
                         .IsUnique();
@@ -87,6 +92,9 @@ namespace SmartParking.Infrastructure.Migrations
 
                     b.Property<double>("LastDistanceCm")
                         .HasColumnType("float");
+
+                    b.Property<DateTimeOffset?>("LastReadingAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("LastUpdateAt")
                         .HasColumnType("datetimeoffset");

@@ -12,6 +12,9 @@ public sealed class SmartParkingDbContext : DbContext
     public DbSet<Slot> Slots => Set<Slot>();
 public DbSet<TelemetryLog> TelemetryLogs => Set<TelemetryLog>();
 
+    public Task<int> CountOnlineSensorsAsync(DateTimeOffset cutoff, CancellationToken ct) =>
+        Sensors.CountAsync(sensor => sensor.LastReadingAt >= cutoff, ct);
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<Device>(e =>
@@ -23,6 +26,7 @@ public DbSet<TelemetryLog> TelemetryLogs => Set<TelemetryLog>();
 
         b.Entity<Sensor>(e =>
         {
+            e.HasIndex(x => x.LastReadingAt);
             e.HasIndex(x => new { x.DeviceId, x.SensorCode }).IsUnique();
             e.Property(x => x.SensorCode).HasMaxLength(20).IsRequired();
             e.HasOne(x => x.Device)

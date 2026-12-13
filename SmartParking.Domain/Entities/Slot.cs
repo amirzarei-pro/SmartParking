@@ -4,6 +4,7 @@ namespace SmartParking.Domain.Entities;
 
 public class Slot
 {
+    public DateTimeOffset? LastReadingAt { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public string Label { get; set; } = default!;  // A1, A2

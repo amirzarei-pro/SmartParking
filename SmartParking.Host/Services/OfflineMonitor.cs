@@ -32,6 +32,7 @@ public sealed class OfflineMonitor : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        int? previousOnlineCount = null;
         while (!stoppingToken.IsCancellationRequested)
         {
             await Task.Delay(TimeSpan.FromSeconds(_opt.CheckIntervalSeconds), stoppingToken);
@@ -40,6 +41,13 @@ public sealed class OfflineMonitor : BackgroundService
             var db = scope.ServiceProvider.GetRequiredService<SmartParkingDbContext>();
 
             var cutoff = DateTimeOffset.Now.AddSeconds(-_opt.TimeoutSeconds);
+
+            var onlineCount = await db.CountOnlineSensorsAsync(cutoff, stoppingToken);
+            if (onlineCount != previousOnlineCount)
+            {
+                await _hub.Clients.All.SendAsync("onlineSensorCount", onlineCount, stoppingToken);
+                previousOnlineCount = onlineCount;
+            }
 
             // Slot هایی که Sensor دارند ولی سنسور مدت طولانی دیده نشده
             var slots = await db.Slots
@@ -51,9 +59,9 @@ public sealed class OfflineMonitor : BackgroundService
 
             foreach (var slot in slots)
             {
-                var lastSeen = slot.Sensor!.LastSeenAt;
+                var lastSeen = slot.Sensor!.LastReadingAt;
 
-                if (lastSeen < cutoff && slot.Status != SlotStatus.Offline)
+                if ((lastSeen is null || lastSeen < cutoff) && slot.Status != SlotStatus.Offline)
                 {
                     slot.Status = SlotStatus.Offline;
                     slot.LastUpdateAt = DateTimeOffset.Now; // زمان تغییر وضعیت

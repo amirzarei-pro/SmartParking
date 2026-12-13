@@ -22,8 +22,8 @@ INSERT @bays
 SELECT n, CONCAT('DEMO-', n), CONCAT('S', n), NEWID()
 FROM (VALUES (1),(2),(3),(4),(5),(6)) bays(n);
 
-INSERT dbo.Sensors (Id, DeviceId, SensorCode, LastSeenAt)
-SELECT SensorId, @device, Channel, @asOf FROM @bays;
+INSERT dbo.Sensors (Id, DeviceId, SensorCode, LastSeenAt, LastReadingAt)
+SELECT SensorId, @device, Channel, @asOf, @asOf FROM @bays;
 
 -- Twelve hours of sample readings at half-hour intervals per bay.
 ;WITH Steps AS (
@@ -38,12 +38,12 @@ FROM @bays b CROSS JOIN Steps
 CROSS APPLY (VALUES (CASE WHEN (Step + b.Bay) % 4 < 2 THEN 1 ELSE 0 END)) sample(Status)
 CROSS APPLY (VALUES (DATEADD(minute, (Step - 24) * 30, @asOf))) moment(ReadingAt);
 
-INSERT dbo.Slots (Id, Label, Zone, SensorId, Status, OccupiedThresholdCm, LastDistanceCm, LastUpdateAt)
+INSERT dbo.Slots (Id, Label, Zone, SensorId, Status, OccupiedThresholdCm, LastDistanceCm, LastUpdateAt, LastReadingAt)
 SELECT NEWID(), b.Label,
        CASE WHEN b.Bay <= 4 THEN N'Demo snapshot' ELSE N'Demo sensors' END,
        CASE WHEN b.Bay > 4 THEN b.SensorId END,
        CASE WHEN b.Bay <= 4 THEN latest.StatusAfter ELSE 2 END,
-       15, latest.DistanceCm, @asOf
+       15, latest.DistanceCm, @asOf, @asOf
 FROM @bays b
 JOIN dbo.TelemetryLogs latest ON latest.DeviceCode = @code AND latest.SlotLabel = b.Label AND latest.ReceivedAtUtc = @asOf;
 
